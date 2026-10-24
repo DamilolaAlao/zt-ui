@@ -1,7 +1,14 @@
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
-    const optimize = b.standardOptimizeOption(.{});
+    // Shipped artifacts default to ReleaseSafe: the Debug WASM frame loop is
+    // roughly 4-6x slower in V8 and browsers cannot tier WASM up the way they
+    // tier up JS. Pass -Doptimize=Debug when you want debug-mode runtime checks.
+    const optimize = b.option(
+        std.builtin.OptimizeMode,
+        "optimize",
+        "Optimization mode for the host binary and the WASM artifact (default: ReleaseSafe).",
+    ) orelse .ReleaseSafe;
     const host_target = b.standardTargetOptions(.{});
 
     const shared_module = b.addModule("zt_ui", .{

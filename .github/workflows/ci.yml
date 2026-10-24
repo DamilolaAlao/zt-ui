@@ -20,7 +20,35 @@ jobs:
           version: 0.16.0
 
       - name: Build tests
-        run: zig build test
+        run: zig build test -Doptimize=ReleaseSafe
 
       - name: Build wasm artifact
-        run: zig build
+        run: zig build -Doptimize=ReleaseSafe
+
+      # The dev server owns gzip negotiation and conditional requests, so the
+      # built binary is exercised over HTTP rather than only at compile time.
+      - name: Smoke test the server (gzip + etag)
+        run: |
+          set -euo pipefail
+          ./zig-out/bin/zt-ui-serve 8080 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+          for _ in $(seq 1 100); do
+            if curl -fsS http://127.0.0.1:8080/healthz > /dev/null; then break; fi
+            sleep 0.2
+          done
+
+          curl -fsS http://127.0.0.1:8080/healthz
+
+          curl -s -D /tmp/app.headers -o /tmp/app.wasm.gz \
+            -H 'Accept-Encoding: gzip' http://127.0.0.1:8080/app.wasm
+          grep -qi '^content-encoding: gzip' /tmp/app.headers
+          gzip -t /tmp/app.wasm.gz
+
+          etag="$(sed -n 's/^ETag: //p' /tmp/app.headers | tr -d '\r')"
+          test -n "$etag"
+          status="$(curl -s -o /dev/null -w '%{http_code}' \
+            -H 'Accept-Encoding: gzip' -H "If-None-Match: $etag" \
+            http://127.0.0.1:8080/app.wasm)"
+          test "$status" = "304"

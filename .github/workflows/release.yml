@@ -51,7 +51,7 @@ jobs:
           version: 0.16.0
 
       - name: Run tests
-        run: zig build test
+        run: zig build test -Doptimize=ReleaseSafe
 
       - name: Build release artifacts
         run: zig build -Doptimize=ReleaseSafe
