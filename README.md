@@ -100,8 +100,6 @@ web-astro/
   src/
     pages/
     components/
-examples/
-  ternary-bonsai/   # Docker: Ternary-Bonsai-1.7B + AudioEvent bridge + zt-ui
 ```
 
 ## Current Status
@@ -188,14 +186,7 @@ Tagged releases also publish `zt-ui-vYYYY.M.D-macos.zip` on the GitHub Releases
 page. That zip is a universal app for macOS 13 or newer. Set `ZT_UI_UNIVERSAL=1`
 when running the script locally to build the same Apple Silicon and Intel binary.
 
-For the Apple Silicon host (MLX LFM2.5-2.6B embedded at build time, chat thread, and zt-ui):
-
-```sh
-./examples/ternary-bonsai/scripts/build-macos-app.sh
-open "dist/macos-mlx/zt-ui LFM2.5.app"
-```
-
-See [examples/ternary-bonsai/README.md](./examples/ternary-bonsai/README.md).
+The Apple Silicon MLX chat app (LFM2.5-2.6B embedded at build time) and the Ternary-Bonsai Docker stack live on the `models` branch.
 
 ## Docker
 
@@ -232,7 +223,6 @@ Then open `http://127.0.0.1:8080`.
 - [docs/web-stage.md](./docs/web-stage.md) documents `@zt-ui/stage` and multi-host mounting (Astro / Next / vanilla).
 - [docs/astro-host.md](./docs/astro-host.md) points at the Astro chrome demo over the stage seam.
 - [docs/audio-sequences.md](./docs/audio-sequences.md) documents the plain-data voice interaction model and reference dashboard panel.
-- [examples/ternary-bonsai](./examples/ternary-bonsai) runs PrismML Ternary-Bonsai-1.7B in Docker and streams host-side `AudioEvent`s.
 - [docs/testing.md](./docs/testing.md) documents the test-first workflow and the seams worth protecting.
 - [docs/release.md](./docs/release.md) provides a pre-publication release checklist.
 - [CONTRIBUTING.md](./CONTRIBUTING.md) covers contribution expectations.

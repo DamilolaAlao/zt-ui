@@ -90,16 +90,7 @@ Those events are the seam between browser-owned capture/playback concerns and Zi
 
 ## Host example: Ternary Bonsai
 
-[`examples/ternary-bonsai`](../examples/ternary-bonsai) is a Docker Compose stack that keeps inference outside Zig:
-
-- PrismML **Ternary-Bonsai-1.7B** (GGUF Q2_0) via PrismML `llama-server`
-- A Node bridge that emits the `AudioEvent` payloads above over WebSocket
-- The existing zt-ui dashboard alongside the bridge demo UI
-
-```sh
-cd examples/ternary-bonsai
-docker compose up --build
-```
+A Docker Compose host that runs PrismML **Ternary-Bonsai-1.7B** next to the dashboard and streams the `AudioEvent` payloads above over WebSocket lives on the `models` branch (the `examples/ternary-bonsai` directory and its macOS MLX desktop app).
 
 The reference host consumes that socket with `?audio=ws://127.0.0.1:8090/ws`. `@zt-ui/stage` takes the same URL as `audioEventsUrl`. Each JSON message is copied into the wasm buffer and `pushAudioEvent` calls `AudioDemoState.applyHostJson`. The first event switches the panel to `host feed`. A new `sequence_id` starts a new sequence.
 
