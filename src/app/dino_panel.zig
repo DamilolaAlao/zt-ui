@@ -491,15 +491,15 @@ fn drawCard(ui: *ui_runtime.UI, state: *dino_state.DinoState, play: commands.Rec
     if (idle) {
         try ui.renderer.pushTextStyled(commands.Vec2.init(center_x, top_y + 14), "AGENTIC DINO", mint, if (compact) 10.5 else 11.5, 800, 1);
         try ui.renderer.pushTextStyled(commands.Vec2.init(center_x, top_y + 32), "Ready to fly?", gold, if (compact) 34 else 38, 800, 1);
-        try ui.renderer.pushTextStyled(commands.Vec2.init(center_x, top_y + 86), "Press Space or tap Play to launch.", white, if (compact) 14.5 else 16.5, 600, 1);
-        const hint = if (state.autopilot) "Autopilot is on — sit back and enjoy." else "Manual mode — press Space or tap Flap.";
+        try ui.renderer.pushTextStyled(commands.Vec2.init(center_x, top_y + 86), "Press Space or tap the field to fly.", white, if (compact) 14.5 else 16.5, 600, 1);
+        const hint = if (state.autopilot) "Autopilot is on — sit back and enjoy." else "Manual mode — Space or tap the field to flap.";
         try ui.renderer.pushTextStyled(commands.Vec2.init(center_x, top_y + 116), hint, muted, if (compact) 11.5 else 12.5, 600, 1);
     } else {
         var subtitle_buf: [72]u8 = undefined;
         const score_int: u32 = @intFromFloat(@max(0, state.score));
         const best_int: u32 = @intFromFloat(@max(0, state.hi));
         const subtitle = try std.fmt.bufPrint(&subtitle_buf, "Score {d:0>5}   ·   Best {d:0>5}", .{ score_int, best_int });
-        const hint = if (state.autopilot) "Autopilot is retrying — hang tight." else "Press R or tap Try again.";
+        const hint = if (state.autopilot) "Autopilot is retrying — hang tight." else "Press R or tap the field to try again.";
 
         try ui.renderer.pushTextStyled(commands.Vec2.init(center_x, top_y + 14), "FLIGHT REPORT", mint, if (compact) 10.5 else 11.5, 800, 1);
         try ui.renderer.pushTextStyled(commands.Vec2.init(center_x, top_y + 32), "Nice try!", gold, if (compact) 34 else 38, 800, 1);
@@ -526,4 +526,119 @@ fn drawPlayfield(ui: *ui_runtime.UI, state: *dino_state.DinoState, play: command
     }
 
     try ui.renderer.popClip();
+}
+
+test "playfield cards only name controls the field handles" {
+    const gfx = @import("../gfx/renderer.zig");
+    const input_mod = @import("../platform/input.zig");
+    const play = commands.Rect.init(18, 90, 320, 480);
+
+    var renderer = gfx.Renderer.init();
+    var input = input_mod.InputState.init();
+    input.setViewport(play);
+    var ui = ui_runtime.UI.init(&renderer, &input);
+    var state = dino_state.DinoState{};
+    state.init();
+
+    const Driver = struct {
+        fn frame(
+            renderer_ptr: *gfx.Renderer,
+            ui_ptr: *ui_runtime.UI,
+            input_ptr: *input_mod.InputState,
+            state_ptr: *dino_state.DinoState,
+            playfield: commands.Rect,
+        ) !void {
+            renderer_ptr.beginFrame(playfield, 0);
+            ui_ptr.beginFrame(playfield, false);
+            try draw(ui_ptr, state_ptr, playfield, 0);
+            ui_ptr.endFrame();
+            input_ptr.endFrame();
+        }
+
+        fn renderedText(renderer_ptr: *const gfx.Renderer, expected: []const u8) bool {
+            for (renderer_ptr.frame.commandSlice()) |command| {
+                if (command.tag != @intFromEnum(commands.CommandTag.text)) continue;
+                const start: usize = command.data0;
+                const len: usize = command.flags;
+                if (std.mem.eql(u8, renderer_ptr.frame.text_buf[start .. start + len], expected)) return true;
+            }
+            return false;
+        }
+
+        fn expectText(renderer_ptr: *const gfx.Renderer, expected: []const u8, visible: bool) !void {
+            try std.testing.expectEqual(visible, renderedText(renderer_ptr, expected));
+        }
+    };
+
+    // Both key and pointer claims are checked against the real draw/input loop.
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    try Driver.expectText(&renderer, "Autopilot is on — sit back and enjoy.", true);
+    try Driver.expectText(&renderer, "Autopilot is retrying — hang tight.", false);
+    input.keyEvent(key_space, true);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    input.keyEvent(key_space, false);
+    try std.testing.expectEqual(true, state.running and !state.dead);
+
+    state.resetRun();
+    state.running = false;
+    state.autopilot = false;
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    try Driver.expectText(&renderer, "Press Space or tap the field to fly.", true);
+    try Driver.expectText(&renderer, "Manual mode — Space or tap the field to flap.", true);
+
+    const sky = commands.Vec2.init(play.x + play.w * 0.7, play.y + play.h * 0.3);
+    input.pointerMove(sky.x, sky.y);
+    input.pointerButton(0, true);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    try std.testing.expectEqual(false, state.running); // press alone does not launch
+    input.pointerButton(0, false);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    try std.testing.expectEqual(true, state.running and !state.dead);
+    // The first tap only launches; it does not also add a flap.
+    try std.testing.expectEqual(@as(f32, 0), state.bird_vy);
+
+    input.keyEvent(key_space, true);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    input.keyEvent(key_space, false);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    try std.testing.expectEqual(true, state.running and !state.dead);
+    try std.testing.expectEqual(true, state.bird_vy < 0); // negative velocity climbs
+    try std.testing.expectEqual(true, state.flap_cooldown > 0);
+
+    // While flying, releasing over the sky aims and flaps instead of restarting.
+    state.aim_ttl = 0;
+    state.aim_y = null;
+    state.flap_cooldown = 0;
+    input.pointerMove(sky.x, sky.y);
+    input.pointerButton(0, true);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    input.pointerButton(0, false);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    try std.testing.expectEqual(true, state.aim_y != null);
+    try std.testing.expectEqual(true, state.flap_cooldown > 0);
+
+    state.running = false;
+    state.dead = true;
+    state.score = 3;
+    state.retry_timer = 0;
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    try Driver.expectText(&renderer, "Press R or tap the field to try again.", true);
+    try Driver.expectText(&renderer, "Autopilot is retrying — hang tight.", false);
+    try Driver.expectText(&renderer, "Press Space or tap the field to fly.", false);
+
+    // R revives a failed manual run; a pointer press and release does too.
+    input.keyEvent(key_r, true);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    input.keyEvent(key_r, false);
+    try std.testing.expectEqual(true, state.running and !state.dead and state.score == 0);
+
+    state.running = false;
+    state.dead = true;
+    state.retry_timer = 0;
+    input.pointerMove(sky.x, sky.y);
+    input.pointerButton(0, true);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    input.pointerButton(0, false);
+    try Driver.frame(&renderer, &ui, &input, &state, play);
+    try std.testing.expectEqual(true, state.running and !state.dead and state.score == 0);
 }

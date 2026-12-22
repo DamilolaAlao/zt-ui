@@ -143,7 +143,7 @@ function syncGameUi() {
 
   let canvasLabel;
   if (dead) {
-    canvasLabel = `Agentic Dino game field. Run ended at score ${score}. Press Try again or Space to retry.`;
+    canvasLabel = `Agentic Dino game field. Run ended at score ${score}. Press R or use the Try again button to retry.`;
   } else if (running) {
     canvasLabel = auto
       ? `Agentic Dino game field. Autopilot is flying. Score ${score}. Press A or use the Autopilot toggle to take the controls.`
