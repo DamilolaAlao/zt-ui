@@ -78,3 +78,62 @@ export fn getPointsPtr() usize {
 export fn getPointsLen() usize {
     return getRuntime().renderer.pointLen();
 }
+
+// ---------------------------------------------------------------------------
+// Arcade controls. The host buttons talk to the same DinoState that the
+// keyboard, pointer, and autopilot already drive, so both input routes stay
+// in sync without duplicating any flight logic.
+// ---------------------------------------------------------------------------
+
+fn dino() *@TypeOf(@as(AppRuntime, undefined).state.dino) {
+    return &getRuntime().state.dino;
+}
+
+/// Context-sensitive primary action: launch when idle, flap while flying, and
+/// start a fresh run after a crash.
+export fn dinoPrimary() void {
+    const state = dino();
+    if (!state.running or state.dead) {
+        state.resetRun();
+    } else {
+        state.flap(true);
+    }
+}
+
+/// Always begins a fresh run, including mid-flight.
+export fn dinoRetry() void {
+    dino().resetRun();
+}
+
+export fn dinoToggleAutopilot() void {
+    const state = dino();
+    state.autopilot = !state.autopilot;
+}
+
+export fn getDinoScore() f32 {
+    return if (runtime_ready) runtime.state.dino.score else 0;
+}
+
+export fn getDinoBest() f32 {
+    return if (runtime_ready) runtime.state.dino.hi else 0;
+}
+
+export fn getDinoPipes() u32 {
+    return if (runtime_ready) runtime.state.dino.pipes_cleared else 0;
+}
+
+export fn getDinoSpeed() f32 {
+    return if (runtime_ready) runtime.state.dino.speed else 2.8;
+}
+
+export fn isDinoRunning() u32 {
+    return if (runtime_ready and runtime.state.dino.running) 1 else 0;
+}
+
+export fn isDinoDead() u32 {
+    return if (runtime_ready and runtime.state.dino.dead) 1 else 0;
+}
+
+export fn isDinoAutopilot() u32 {
+    return if (runtime_ready and runtime.state.dino.autopilot) 1 else 0;
+}

@@ -16,11 +16,9 @@ const gap_h: f32 = 128;
 const pipe_w: f32 = 52;
 const flap_cooldown_s: f32 = 0.11;
 const hover_y: f32 = 150;
-const entry_lead_px: f32 = 240;
-const entry_angle_deg: f32 = 60;
-const view_curve: f32 = 2.4;
-const invert_blend: f32 = 0.55;
-const invert_view = true;
+// A flap climbs roughly 70px before gravity wins. Triggering that climb half a
+// cycle below the gap centre keeps the whole arc inside the 128px opening.
+const autopilot_gap_bias: f32 = 35;
 const auto_retry_s: f32 = 0.8;
 const bird_w: f32 = 36;
 const bird_h: f32 = 28;
@@ -221,24 +219,20 @@ pub const DinoState = struct {
         if (!self.autopilot or !self.running or self.dead) return;
 
         const center_y = self.bird_y + bird_h / 2;
-        const near_ground = self.bird_y + bird_h > ground_y - 72;
-        var combo_target: f32 = hover_y;
+        var target: f32 = hover_y;
 
         if (self.nearestObstacle()) |nearest| {
-            if (nearest.distance < entry_lead_px + 40) {
-                combo_target = visionAim(nearest.gap_y, nearest.distance, center_y);
-            }
+            target = nearest.gap_y + autopilot_gap_bias;
         }
         if (self.aim_y) |aim| {
-            combo_target = combo_target * 0.12 + aim * 0.88;
+            target = target * 0.12 + aim * 0.88;
         }
-        self.vision_target_y = combo_target;
+        self.vision_target_y = target;
 
-        const below_target = center_y > combo_target + 8;
-        const falling_hard = self.bird_vy > 2.2;
-        const too_high = center_y < combo_target - 40 and self.bird_vy < -1;
-        if (too_high) return;
-        if (below_target or falling_hard or near_ground) self.flap(false);
+        // Gravity supplies the downward half of the flight arc. Only flap once
+        // the bird reaches the target on its descent, so it can centre itself
+        // on either a high or a low gap instead of flapping itself into the ceiling.
+        if (center_y >= target and self.bird_vy >= 0) self.flap(false);
     }
 
     const Nearest = struct {
@@ -249,8 +243,9 @@ pub const DinoState = struct {
     fn nearestObstacle(self: *const DinoState) ?Nearest {
         var best: ?Nearest = null;
         for (self.obstacles[0..self.obstacle_len]) |o| {
+            // Once a pipe is behind the bird, look ahead to the next opening.
+            if (o.cleared) continue;
             const distance = o.x - bird_x;
-            if (distance < -pipe_w) continue;
             if (best == null or distance < best.?.distance) {
                 best = .{ .distance = distance, .gap_y = o.gap_y };
             }
@@ -280,24 +275,6 @@ pub const DinoState = struct {
 
 fn clampBirdY(y: f32) f32 {
     return std.math.clamp(y, ceiling_y, ground_y - bird_h - 2);
-}
-
-fn visionAim(gap_y: f32, distance: f32, bird_center_y: f32) f32 {
-    const lead = entry_lead_px;
-    const u = std.math.clamp(distance / lead, 0.0, 1.0);
-    const exp_w = (std.math.exp(view_curve * u) - 1) / (std.math.exp(view_curve) - 1);
-    const tan_a = @tan(entry_angle_deg * std.math.pi / 180.0);
-    var normal = gap_y + distance * tan_a * exp_w;
-    if (bird_center_y < gap_y - 8) {
-        normal = gap_y - distance * tan_a * exp_w * 0.85;
-    }
-    const mid = (ceiling_y + ground_y) / 2;
-    const inverted = mid * 2 - normal;
-    const blend: f32 = if (invert_view) invert_blend else 0;
-    var target = normal * (1 - blend) + inverted * blend;
-    const snap = 1 - exp_w;
-    target = target * (1 - snap) + gap_y * snap;
-    return std.math.clamp(target, ceiling_y + 40, ground_y - 48);
 }
 
 fn rectsOverlap(ax: f32, ay: f32, aw: f32, ah: f32, bx: f32, by: f32, bw: f32, bh: f32) bool {
@@ -344,4 +321,37 @@ test "dino dies on ground and auto-retries when autopilot" {
     dino.tick(auto_retry_s + 0.05);
     try std.testing.expect(dino.running);
     try std.testing.expect(!dino.dead);
+}
+
+test "autopilot flies sustained randomized courses across frame cadences" {
+    // Different pipe layouts, starting with the original seed. Each run lasts
+    // two minutes, long enough to reach top speed and full pipe density.
+    const seeds = [_]u64{
+        0xc0ffee_d100,
+        0x1234_5678_9abc_def0,
+        0xdead_beef_cafe_f00d,
+        0x0bad_f00d_1357_2468,
+    };
+    for (seeds, 0..) |seed, index| {
+        var dino: DinoState = .{};
+        dino.init();
+        dino.rng_state = seed;
+        dino.resetRun();
+
+        const tick_count = 60 * 120;
+        for (0..tick_count) |frame| {
+            // Exercise both the reference 60Hz delta and slower/faster frames.
+            const dt: f32 = if (index == 0)
+                1.0 / 60.0
+            else
+                0.014 + @as(f32, @floatFromInt((frame * 37 + index * 11) % 7)) / 1000.0;
+            dino.tick(dt);
+            if (dino.dead) break;
+        }
+
+        try std.testing.expect(dino.running);
+        try std.testing.expect(!dino.dead);
+        try std.testing.expect(dino.pipes_cleared > 40);
+        try std.testing.expect(dino.speed > 7.0);
+    }
 }

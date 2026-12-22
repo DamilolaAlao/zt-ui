@@ -8,6 +8,8 @@ const CommandTag = {
   clipPush: 4,
   clipPop: 5,
   polyline: 6,
+  roundRect: 7,
+  strokeRoundRect: 8,
 };
 
 const decoder = new TextDecoder();
@@ -37,6 +39,23 @@ function readCommand(view, offset) {
   };
 }
 
+function roundedRectPath(ctx, x, y, width, height, radius) {
+  const w = Math.max(0, width);
+  const h = Math.max(0, height);
+  const r = Math.max(0, Math.min(radius, w / 2, h / 2));
+  ctx.beginPath();
+  if (r <= 0.01) {
+    ctx.rect(x, y, w, h);
+    return;
+  }
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 export function createRenderer(canvas) {
   const ctx = canvas.getContext("2d");
   let cssWidth = 0;
@@ -46,8 +65,10 @@ export function createRenderer(canvas) {
   function resize() {
     dpr = Math.max(1, window.devicePixelRatio || 1);
     const parent = canvas.parentElement;
-    cssWidth = Math.max(320, Math.floor(parent.clientWidth));
-    cssHeight = Math.max(360, Math.floor(parent.clientHeight));
+    // Let the canvas follow its responsive CSS frame. The small floor only
+    // keeps the backing store valid during a transient zero-sized layout.
+    cssWidth = Math.max(240, Math.floor(parent.clientWidth));
+    cssHeight = Math.max(240, Math.floor(parent.clientHeight));
     canvas.width = Math.floor(cssWidth * dpr);
     canvas.height = Math.floor(cssHeight * dpr);
     canvas.style.width = `${cssWidth}px`;
@@ -96,8 +117,10 @@ export function createRenderer(canvas) {
         case CommandTag.text: {
           const text = decoder.decode(textBytes.subarray(command.data0, command.data0 + command.flags));
           ctx.fillStyle = colorFromPacked(command.color);
-          ctx.font = `${command.p0 || 14}px "Avenir Next", "Helvetica Neue", sans-serif`;
+          const weight = command.p1 > 0 ? command.p1 : 500;
+          ctx.font = `${weight} ${command.p0 || 14}px "Avenir Next", "Helvetica Neue", sans-serif`;
           ctx.textBaseline = "top";
+          ctx.textAlign = command.p2 === 1 ? "center" : command.p2 === 2 ? "right" : "left";
           ctx.fillText(text, command.x, command.y);
           break;
         }
@@ -133,6 +156,19 @@ export function createRenderer(canvas) {
             }
           }
 
+          ctx.stroke();
+          break;
+        }
+        case CommandTag.roundRect: {
+          ctx.fillStyle = colorFromPacked(command.color);
+          roundedRectPath(ctx, command.x, command.y, command.w, command.h, command.p0);
+          ctx.fill();
+          break;
+        }
+        case CommandTag.strokeRoundRect: {
+          ctx.strokeStyle = colorFromPacked(command.color);
+          ctx.lineWidth = Math.max(1, command.p1 || 1);
+          roundedRectPath(ctx, command.x, command.y, command.w, command.h, command.p0);
           ctx.stroke();
           break;
         }

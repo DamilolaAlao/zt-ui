@@ -77,6 +77,8 @@ pub const CommandTag = enum(u32) {
     clip_push = 4,
     clip_pop = 5,
     polyline = 6,
+    round_rect = 7,
+    stroke_round_rect = 8,
 };
 
 pub const Command = extern struct {

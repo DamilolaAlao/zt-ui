@@ -8,13 +8,21 @@ const panels = @import("panels.zig");
 const charts = @import("charts.zig");
 
 pub fn draw(ui: *ui_runtime.UI, state: *state_mod.DashboardState, viewport: commands.Rect) !void {
+    if (!state.ops_view) {
+        try dino_panel.draw(ui, &state.dino, viewport, state.elapsed);
+        return;
+    }
+    try drawOperations(ui, state, viewport);
+}
+
+fn drawOperations(ui: *ui_runtime.UI, state: *state_mod.DashboardState, viewport: commands.Rect) !void {
     const frame = panels.resolve(viewport, state.sidebar_open);
 
     try drawSidebar(ui, state, frame.sidebar);
     try drawHeader(ui, state, frame.header);
     try drawMetrics(ui, state, frame.metrics);
 
-    try dino_panel.draw(ui, &state.dino, frame.dino);
+    try dino_panel.draw(ui, &state.dino, frame.dino, state.elapsed);
 
     try audio_panel.draw(ui, &state.audio, frame.audio);
 

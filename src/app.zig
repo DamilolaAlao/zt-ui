@@ -49,14 +49,6 @@ pub const AppRuntime = struct {
     pub fn frame(self: *AppRuntime, dt_ms: f32) !void {
         self.clock.beginFrame(dt_ms);
 
-        if (self.input.keyPressed(192)) {
-            self.overlay.visible = !self.overlay.visible;
-        }
-        if (self.input.keyPressed(71)) {
-            self.overlay.show_layout_bounds = !self.overlay.show_layout_bounds;
-            self.state.layout_bounds = self.overlay.show_layout_bounds;
-        }
-
         self.state.tick(self.clock.delta_seconds);
         self.overlay.visible = self.state.debug_overlay;
         self.overlay.show_layout_bounds = self.state.layout_bounds;

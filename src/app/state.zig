@@ -21,7 +21,10 @@ const default_logs = [_]LogEntry{
 
 pub const DashboardState = struct {
     sidebar_open: bool = true,
-    debug_overlay: bool = true,
+    debug_overlay: bool = false,
+    /// Opt-in to the original operations console. The landing page shows the
+    /// playable Dino hero instead.
+    ops_view: bool = false,
     layout_bounds: bool = false,
     streaming_paused: bool = false,
     chart_zoom: f32 = 1.0,

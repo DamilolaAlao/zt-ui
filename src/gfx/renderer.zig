@@ -102,7 +102,48 @@ pub const Renderer = struct {
         });
     }
 
+    /// Fills a rounded rectangle. `radius` is clamped by the renderer to half
+    /// of the shorter side, so pill shapes work with any rect height.
+    pub fn pushRoundedRect(self: *Renderer, rect: commands.Rect, color: u32, radius: f32) !void {
+        try self.frame.appendCommand(.{
+            .tag = @intFromEnum(commands.CommandTag.round_rect),
+            .color = color,
+            .x = rect.x,
+            .y = rect.y,
+            .w = rect.w,
+            .h = rect.h,
+            .p0 = radius,
+        });
+    }
+
+    pub fn pushStrokeRoundedRect(self: *Renderer, rect: commands.Rect, color: u32, radius: f32, thickness: f32) !void {
+        try self.frame.appendCommand(.{
+            .tag = @intFromEnum(commands.CommandTag.stroke_round_rect),
+            .color = color,
+            .x = rect.x,
+            .y = rect.y,
+            .w = rect.w,
+            .h = rect.h,
+            .p0 = radius,
+            .p1 = thickness,
+        });
+    }
+
     pub fn pushText(self: *Renderer, position: commands.Vec2, text: []const u8, color: u32, font_size: f32) !void {
+        try self.pushTextStyled(position, text, color, font_size, 0, 0);
+    }
+
+    /// `weight` uses CSS numeric weights (0 keeps the renderer default).
+    /// `align` is 0 = left, 1 = centered, 2 = right.
+    pub fn pushTextStyled(
+        self: *Renderer,
+        position: commands.Vec2,
+        text: []const u8,
+        color: u32,
+        font_size: f32,
+        weight: f32,
+        text_align: f32,
+    ) !void {
         const offset = try self.frame.appendText(text);
         try self.frame.appendCommand(.{
             .tag = @intFromEnum(commands.CommandTag.text),
@@ -112,6 +153,8 @@ pub const Renderer = struct {
             .x = position.x,
             .y = position.y,
             .p0 = font_size,
+            .p1 = weight,
+            .p2 = text_align,
         });
     }
 
@@ -171,7 +214,19 @@ test "renderer records commands and payload slices" {
     var renderer = Renderer.init();
     renderer.beginFrame(commands.Rect.init(0, 0, 400, 240), 0);
     try renderer.pushText(commands.Vec2.init(20, 20), "hello", 0xff, 14);
+    try renderer.pushRoundedRect(commands.Rect.init(4, 8, 160, 40), 0xff, 20);
+    try renderer.pushStrokeRoundedRect(commands.Rect.init(4, 8, 160, 40), 0xff, 12, 2);
+    try renderer.pushTextStyled(commands.Vec2.init(200, 20), "hi", 0xff, 24, 800, 1);
 
-    try std.testing.expect(renderer.commandCount() >= 2);
-    try std.testing.expectEqual(@as(usize, 5), renderer.textLen());
+    try std.testing.expectEqual(@as(usize, 5), renderer.commandCount());
+    try std.testing.expectEqual(@as(usize, 7), renderer.textLen());
+    const slice = renderer.frame.commandSlice();
+    // The first command is the frame clear; the pushed draws follow it.
+    try std.testing.expectEqual(@as(f32, 14), slice[1].p0);
+    try std.testing.expectEqual(@as(f32, 20), slice[2].p0);
+    try std.testing.expectEqual(@as(f32, 12), slice[3].p0);
+    try std.testing.expectEqual(@as(f32, 2), slice[3].p1);
+    try std.testing.expectEqual(@as(f32, 24), slice[4].p0);
+    try std.testing.expectEqual(@as(f32, 800), slice[4].p1);
+    try std.testing.expectEqual(@as(f32, 1), slice[4].p2);
 }

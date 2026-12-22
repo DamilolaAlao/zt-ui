@@ -1,179 +1,296 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <title>zt-ui · Agentic Dino</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#0b0a23">
+    <meta
+      name="description"
+      content="Agentic Dino — a one-button flight arcade built with Zig and WebAssembly. Take the controls or let autopilot fly."
+    >
+    <title>Agentic Dino · Zig × WebAssembly arcade</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='11' fill='%23ffdc6c'/%3E%3Cg fill='%2319163f'%3E%3Crect x='15' y='8' width='16' height='8' rx='1.4'/%3E%3Crect x='24' y='13' width='7' height='5' rx='1.1'/%3E%3Crect x='13' y='13' width='12' height='11' rx='1.6'/%3E%3Crect x='7' y='15' width='8' height='4' rx='1.4'/%3E%3Crect x='24' y='18' width='5' height='2.4' rx='1'/%3E%3Crect x='14' y='23' width='4' height='7' rx='1'/%3E%3Crect x='21' y='23' width='4' height='6' rx='1'/%3E%3Crect x='12' y='28' width='8' height='3' rx='1.2'/%3E%3Crect x='21' y='27' width='9' height='3' rx='1.2'/%3E%3C/g%3E%3Crect x='25.5' y='10.2' width='2.4' height='2.4' rx='.6' fill='%23ffdc6c'/%3E%3C/svg%3E"
+    >
+    <link rel="stylesheet" href="./styles.css">
     <script type="module" src="./boot.js"></script>
   </head>
   <body>
-    <div class="shell">
-      <header class="masthead">
-        <div class="masthead-copy">
-          <p class="eyebrow">devrel Agentic Dino · Zig WASM port</p>
-          <h1>Immediate-mode dino console on <code>./app.wasm</code></h1>
-          <p class="lede">
-            Flappy/dino physics and local vision autopilot ported from the
-            devrel control-plane game into Zig: plain-data state, command
-            buffers, Canvas2D paint. Space/Up flap, click to aim, A toggles
-            autopilot, R retries.
-          </p>
-        </div>
-
-        <div class="masthead-status">
-          <div class="status-card">
-            <span class="status-label">Runtime</span>
-            <strong id="runtime-status">Loading module...</strong>
-          </div>
-          <div class="status-card">
-            <span class="status-label">Renderer</span>
-            <strong id="backend-badge">Canvas2D reference</strong>
-          </div>
-          <div class="status-card">
-            <span class="status-label">Frame</span>
-            <strong id="frame-badge">Waiting for first frame</strong>
-          </div>
+    <div class="site-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Agentic Dino, back to the top">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36" focusable="false">
+              <g fill="#19163f">
+                <rect x="15" y="8" width="16" height="8" rx="1.4"/>
+                <rect x="24" y="13" width="7" height="5" rx="1.1"/>
+                <rect x="13" y="13" width="12" height="11" rx="1.6"/>
+                <rect x="7" y="15" width="8" height="4" rx="1.4"/>
+                <rect x="24" y="18" width="5" height="2.4" rx="1"/>
+                <rect x="14" y="23" width="4" height="7" rx="1"/>
+                <rect x="21" y="23" width="4" height="6" rx="1"/>
+                <rect x="12" y="28" width="8" height="3" rx="1.2"/>
+                <rect x="21" y="27" width="9" height="3" rx="1.2"/>
+              </g>
+              <rect x="25.5" y="10.2" width="2.4" height="2.4" rx=".6" fill="#ffdc6c"/>
+            </svg>
+          </span>
+          <span class="brand-name">Agentic Dino</span>
+        </a>
+        <div class="runtime-pill" id="runtime-pill" data-state="loading" role="status" aria-live="polite">
+          <span class="runtime-dot" aria-hidden="true"></span>
+          <span class="runtime-label">Runtime</span>
+          <strong id="runtime-status">Loading module...</strong>
         </div>
       </header>
 
-      <main class="workspace">
-        <section class="stage-panel">
-          <div class="panel-head stage-head">
-            <div>
-              <p class="panel-kicker">Viewport</p>
-              <h2>Rendered stage</h2>
-              <p class="panel-copy" id="renderer-copy">
-                The renderer module keeps the <code>webgpu.js</code> filename as
-                the long-term seam, but the current implementation is
-                intentionally Canvas2D-backed while the workflow panels,
-                throughput plots, and command ABI settle.
-              </p>
-            </div>
-            <div class="stage-meta">
-              <span class="chip" id="focus-stat">Canvas inactive</span>
-              <span class="chip chip-muted" id="viewport-stat">0 x 0 css px</span>
-            </div>
-          </div>
-
-          <div class="canvas-shell">
-            <canvas
-              id="dashboard-canvas"
-              tabindex="0"
-              aria-label="Zig immediate mode dashboard canvas"
-            ></canvas>
-
-            <div class="canvas-overlay">
-              <div class="overlay-card">
-                <span class="overlay-label">Frame state</span>
-                <h3 id="overlay-title">Bootstrapping the runtime</h3>
-                <p id="overlay-copy">
-                  Once the Zig runtime begins submitting commands, the rendered
-                  workflow console will appear here.
-                </p>
-              </div>
-            </div>
-          </div>
+      <main>
+        <section class="hero" aria-labelledby="hero-title">
+          <p class="eyebrow">
+            <span class="eyebrow-star" aria-hidden="true">✦</span>
+            Zig × WebAssembly arcade
+          </p>
+          <h1 id="hero-title">One button. <span class="hero-highlight">Big instinct.</span></h1>
+          <p class="hero-copy">
+            Take the controls and thread the gaps yourself, or let autopilot fly.
+            No installation, no waiting — just one more run.
+          </p>
         </section>
 
-        <aside class="sidebar">
-          <section class="panel metrics-panel">
-            <div class="panel-head">
-              <p class="panel-kicker">Telemetry</p>
-              <h2>Frame metrics</h2>
+        <section class="stage-wrap" aria-label="Agentic Dino arcade">
+          <div class="arcade">
+            <div class="canvas-shell">
+              <canvas
+                id="dashboard-canvas"
+                class="game-canvas"
+                width="960"
+                height="500"
+                tabindex="0"
+                role="application"
+                aria-label="Agentic Dino playfield, idle and ready to play."
+                aria-describedby="game-instructions"
+              >
+                A sunny, side-scrolling arcade flight game starring a little coral and gold dino.
+                Use the Play now button or a keyboard to fly.
+              </canvas>
+
+              <div class="canvas-overlay" id="canvas-overlay" data-state="loading">
+                <div class="overlay-card" role="status" aria-live="polite">
+                  <span class="overlay-label">Loading flight deck</span>
+                  <div class="overlay-spinner" aria-hidden="true"></div>
+                  <h3 id="overlay-title">Bootstrapping the runtime</h3>
+                  <p id="overlay-copy">
+                    Waking up the Zig engine and painting the very first frame of sunshine.
+                  </p>
+                </div>
+              </div>
             </div>
 
-            <dl class="metric-grid">
-              <div>
-                <dt>Delta</dt>
-                <dd id="delta-stat">0.0 ms</dd>
-              </div>
-              <div>
-                <dt>FPS</dt>
-                <dd id="fps-stat">0.0</dd>
-              </div>
-              <div>
-                <dt>Commands</dt>
-                <dd id="command-stat">0 records</dd>
-              </div>
-              <div>
-                <dt>Text</dt>
-                <dd id="text-stat">0 bytes</dd>
-              </div>
-              <div>
-                <dt>Points</dt>
-                <dd id="point-stat">0 vertices</dd>
-              </div>
-              <div>
-                <dt>Module imports</dt>
-                <dd id="import-stat">0 imports</dd>
-              </div>
-            </dl>
-          </section>
+            <div class="control-deck">
+              <div class="flight-controls" role="group" aria-label="Flight controls">
+                <button class="btn btn-primary" id="primary-action" type="button" data-state="idle">
+                  <svg class="btn-icon icon-launch" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="M6.5 4.3 15.8 10l-9.3 5.7V4.3Z" fill="currentColor"/>
+                  </svg>
+                  <svg class="btn-icon icon-flap" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="M10 16.5v-13m0 0L4.75 8.75M10 3.5l5.25 5.25" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <svg class="btn-icon icon-retry" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="M15.8 7.2A6.5 6.5 0 1 0 16.4 11M15.9 3.8v3.6h-3.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span id="primary-label">Play now</span>
+                </button>
 
-          <section class="panel">
-            <div class="panel-head">
-              <p class="panel-kicker">Runtime contract</p>
-              <h2>JS to Zig bridge</h2>
+                <button class="btn btn-secondary" id="restart-action" type="button">
+                  <svg class="btn-icon" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                    <path d="M15.8 7.2A6.5 6.5 0 1 0 16.4 11M15.9 3.8v3.6h-3.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <span>Restart run</span>
+                </button>
+
+                <button class="autopilot" id="autopilot-toggle" type="button" aria-pressed="true">
+                  <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+                  <span class="toggle-copy">
+                    <span class="toggle-label">Autopilot</span>
+                    <span class="toggle-state" id="autopilot-state">ON</span>
+                  </span>
+                </button>
+              </div>
+
+              <dl class="scoreboard" id="scoreboard" aria-label="Live run statistics" data-mode="autopilot">
+                <div class="score-cell score-cell-score">
+                  <dt>Score</dt>
+                  <dd id="score-stat">00000</dd>
+                </div>
+                <div class="score-cell score-cell-best">
+                  <dt>Best</dt>
+                  <dd id="best-stat">00000</dd>
+                </div>
+                <div class="score-cell score-cell-pipes">
+                  <dt>Pipes</dt>
+                  <dd id="pipes-stat">0</dd>
+                </div>
+                <div class="score-cell score-cell-speed">
+                  <dt>Speed</dt>
+                  <dd id="speed-stat">2.8×</dd>
+                </div>
+                <div class="score-cell score-cell-mode">
+                  <dt>Mode</dt>
+                  <dd id="mode-stat">Autopilot</dd>
+                </div>
+              </dl>
+
+              <p class="control-hints">
+                <span class="hint"><kbd>Space</kbd><kbd>↑</kbd><span>Flap</span></span>
+                <span class="hint"><span class="mouse-glyph" aria-hidden="true"></span><span>Click sky to aim</span></span>
+                <span class="hint"><kbd>A</kbd><span>Autopilot</span></span>
+                <span class="hint"><kbd>R</kbd><span>Restart run</span></span>
+              </p>
+            </div>
+          </div>
+
+          <p class="sr-only" id="game-instructions">
+            Click or tap the sunny playfield to steer the dino toward that height and flap. With the
+            playfield focused, press Space or the Up Arrow to flap, A to switch autopilot on or off,
+            and R to restart the run. When focus is on a button, Space or Enter activates that button.
+            The score, best score, pipes cleared, speed and flight mode are also shown below the playfield.
+          </p>
+          <p class="sr-only" id="game-announcer" role="status" aria-live="polite" aria-atomic="true"></p>
+        </section>
+      </main>
+
+      <details class="telemetry" id="developer-telemetry">
+        <summary class="telemetry-summary">
+          <span class="telemetry-icon" aria-hidden="true">&gt;_</span>
+          <span class="telemetry-heading">
+            <span class="telemetry-title">Developer telemetry</span>
+            <span class="telemetry-subtitle">Frame metrics, module surface &amp; the JS → Zig bridge</span>
+          </span>
+          <span class="telemetry-chevron" aria-hidden="true">
+            <svg viewBox="0 0 20 20" focusable="false">
+              <path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+        </summary>
+
+        <div class="telemetry-body">
+          <div class="telemetry-intro">
+            <div>
+              <p class="telemetry-kicker">Live from the Zig runtime</p>
+              <h2 class="telemetry-heading-lg">Under the hood</h2>
+            </div>
+            <div class="telemetry-badges">
+              <span class="tech-badge" id="backend-badge">Canvas2D reference</span>
+              <span class="tech-badge tech-badge-live" id="frame-badge">Waiting for first frame</span>
+            </div>
+          </div>
+
+          <dl class="metric-grid" aria-label="Frame metrics">
+            <div class="metric-card">
+              <dt>Delta</dt>
+              <dd id="delta-stat">0.0 ms</dd>
+            </div>
+            <div class="metric-card">
+              <dt>FPS</dt>
+              <dd id="fps-stat">0.0</dd>
+            </div>
+            <div class="metric-card">
+              <dt>Commands</dt>
+              <dd id="command-stat">0 records</dd>
+            </div>
+            <div class="metric-card">
+              <dt>Text</dt>
+              <dd id="text-stat">0 bytes</dd>
+            </div>
+            <div class="metric-card">
+              <dt>Points</dt>
+              <dd id="point-stat">0 vertices</dd>
+            </div>
+            <div class="metric-card">
+              <dt>Module imports</dt>
+              <dd id="import-stat">0 imports</dd>
+            </div>
+          </dl>
+
+          <div class="telemetry-grid">
+            <section class="telemetry-card contract-card" aria-labelledby="bridge-heading">
+              <p class="telemetry-kicker">Runtime contract</p>
+              <h3 id="bridge-heading">JS to Zig bridge</h3>
               <p class="panel-copy">
                 The bridge prefers CSS-pixel viewport and input coordinates,
                 reports device pixel ratio separately, and calls likely Zig
                 exports only when they are present.
               </p>
-            </div>
-
-            <div class="contract-list">
-              <div>
-                <strong>Lifecycle</strong>
-                <p><code>initRuntime</code>, <code>resize</code>, <code>beginFrame</code></p>
+              <div class="contract-list">
+                <div>
+                  <strong>Lifecycle</strong>
+                  <p><code>initRuntime</code>, <code>resize</code>, <code>beginFrame</code></p>
+                </div>
+                <div>
+                  <strong>Input</strong>
+                  <p><code>pointerMove</code>, <code>pointerButton</code>, <code>pointerWheel</code>, <code>keyEvent</code></p>
+                </div>
+                <div>
+                  <strong>Buffers</strong>
+                  <p><code>getCommandsPtr/Len</code>, <code>getTextPtr/Len</code>, <code>getPointsPtr/Len</code>, <code>memory</code></p>
+                </div>
+                <div>
+                  <strong>Renderer seam</strong>
+                  <p><code>webgpu.js</code> is named for the future backend but currently renders with Canvas2D.</p>
+                </div>
               </div>
-              <div>
-                <strong>Input</strong>
-                <p><code>pointerMove</code>, <code>pointerButton</code>, <code>pointerWheel</code>, <code>keyEvent</code></p>
-              </div>
-              <div>
-                <strong>Buffers</strong>
-                <p><code>getCommandsPtr/Len</code>, <code>getTextPtr/Len</code>, <code>getPointsPtr/Len</code>, <code>memory</code></p>
-              </div>
-              <div>
-                <strong>Renderer seam</strong>
-                <p><code>webgpu.js</code> is named for the future backend but currently renders with Canvas2D.</p>
-              </div>
-            </div>
-          </section>
+            </section>
 
-          <section class="panel">
-            <div class="panel-head">
-              <p class="panel-kicker">Module surface</p>
-              <h2>Exports</h2>
-            </div>
-            <ul class="token-list" id="export-list">
-              <li>No module yet.</li>
-            </ul>
-          </section>
+            <div class="module-stack">
+              <section class="telemetry-card module-card" aria-labelledby="exports-heading">
+                <div class="module-head">
+                  <div>
+                    <p class="telemetry-kicker">Module surface</p>
+                    <h3 id="exports-heading">Exports</h3>
+                  </div>
+                  <span class="tiny-count" id="viewport-stat">0 x 0 css px</span>
+                </div>
+                <ul class="token-list" id="export-list">
+                  <li>No module yet.</li>
+                </ul>
+              </section>
 
-          <section class="panel">
-            <div class="panel-head">
-              <p class="panel-kicker">Instantiation</p>
-              <h2>Imports</h2>
+              <section class="telemetry-card module-card" aria-labelledby="imports-heading">
+                <div class="module-head">
+                  <div>
+                    <p class="telemetry-kicker">Instantiation</p>
+                    <h3 id="imports-heading">Imports</h3>
+                  </div>
+                  <span class="tiny-count" id="focus-stat">Canvas inactive</span>
+                </div>
+                <ul class="token-list" id="import-list">
+                  <li>Pending module inspection.</li>
+                </ul>
+              </section>
             </div>
-            <ul class="token-list" id="import-list">
-              <li>Pending module inspection.</li>
-            </ul>
-          </section>
+          </div>
 
-          <section class="panel">
-            <div class="panel-head">
-              <p class="panel-kicker">Diagnostics</p>
-              <h2>Runtime notes</h2>
+          <section class="telemetry-card notes-card" aria-labelledby="notes-heading">
+            <div class="module-head">
+              <div>
+                <p class="telemetry-kicker">Diagnostics</p>
+                <h3 id="notes-heading">Runtime notes</h3>
+              </div>
+              <span class="tiny-count">Newest first · up to 6 notes</span>
             </div>
             <ul class="note-list" id="diagnostics-log">
               <li>The shell will log bridge assumptions, malformed buffer reads, and workflow diagnostics here.</li>
             </ul>
           </section>
-        </aside>
-      </main>
+        </div>
+      </details>
+
+      <footer class="site-footer">
+        <span class="footer-mark" aria-hidden="true"></span>
+        <span>Built with Zig, WebAssembly &amp; one very brave little dino.</span>
+      </footer>
     </div>
   </body>
 </html>
